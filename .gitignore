@@ -1,0 +1,5 @@
+# MATLAB and Simulink temporary files
+slprj/
+*.slxc
+*.asv
+*.autosave
