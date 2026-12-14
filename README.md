@@ -19,3 +19,24 @@ Credit: the Average Modulator and Gate Driver subsystems come from the MATLAB Fi
 - Test: the same +10 A to -10 A step at 1 ms. The inductor current ripple is about 5 A peak to peak, as expected from V_dc·D(1 - D)/(L·f_sw) at D = 0.5. The middle of the ripple band dips to about -11.8 A after the step and then settles more slowly than in the averaged model, because the controller sees the ripple at the moment the carrier crosses the duty. Sampling the current in the middle of each pulse would remove this; that is left for a later step.
 
 ![Step 1 switching model step test](step1/step1_switching_test.png)
+
+## Step 2: DC link, a 3 kW load and a grid cut
+
+- Model: [`step2/step2_dclink.slx`](step2/step2_dclink.slx) (MATLAB R2023b, Simscape Electrical), built on the step 1 averaged model.
+- Circuit: a 400 V source (the grid side) feeds the DC link through a switch that opens at 20 ms. The DC link has a 1 mF capacitor and a 3 kW constant-power load (a controlled current source drawing 3000 / V_dc). The step 1 battery converter sits on the same DC link.
+- Takeover: a voltage PI (Kp = 2.5 A/V, Ki = 316 A/(V·s), a 200 Hz loop, battery current limited to ±30 A with clamping anti-windup) acts on V_dc − 400 V and sets the battery current reference. It is held at zero until the takeover instant, here 2 ms after the cut.
+- Result at 1 mF and a 2 ms takeover: the DC link falls to 383.7 V, then recovers to 400 V. The battery current hits the −30 A limit, then settles at −15 A (3 kW / 200 V).
+
+![Step 2 takeover](step2/step2_takeover.png)
+
+### Dip table
+
+[`step2/step2_dip_table.m`](step2/step2_dip_table.m) runs the model for three capacitors and three takeover delays t_d, and compares the lowest DC-link voltage with the energy balance V_min = sqrt(V0² − 2·P·t_d / C) (V0 = 400 V, P = 3 kW). Results in [`step2/step2_dip_table.csv`](step2/step2_dip_table.csv):
+
+| t_d | C = 0.5 mF: model / formula | C = 1 mF | C = 2 mF |
+|---|---|---|---|
+| 1 ms | 382.7 / 384.7 V | 391.5 / 392.4 V | 395.1 / 396.2 V |
+| 2 ms | 367.2 / 368.8 V | 383.7 / 384.7 V | 392.0 / 392.4 V |
+| 5 ms | 316.9 / 316.2 V | 360.0 / 360.6 V | 380.3 / 380.8 V |
+
+The model sits up to 2 V below the formula, because the battery current needs a moment to ramp up after the takeover. The one case above the formula (0.5 mF, 5 ms) comes from the idle battery drifting to a small discharge current while the voltage falls. The dip depends only on t_d / C: 0.5 mF with a 1 ms takeover gives about the same dip as 1 mF with 2 ms. **A takeover twice as fast lets the DC-link capacitor be half the size.**
