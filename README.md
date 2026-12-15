@@ -117,9 +117,33 @@ The model sits up to 2 V below the formula, because the battery current needs a 
 | instantaneous | 2 ms | 256.3 / 259.0 V | 333.2 / 337.0 V | 367.6 / 369.8 V | 384.0 / 385.2 V |
 
 - Battery gives only the average: the DC link needs 1 mF to stay at or above 360 V for every takeover time tested. After the takeover the capacitor still carries the 100 Hz swing (about 26 V peak to peak at 1 mF, close to P / (ω·V·C) = 24 V), and that swing, not the takeover speed, sets its size. The model sits above the energy model because the voltage loop starts refilling the link.
-- Battery follows the load: the capacitor shrinks with the takeover time, 1 mF at 2 ms and 0.5 mF at 1 ms. At 0.5 ms, 0.25 mF just misses (357.5 V against 368.8 V in the energy model). The gap is the battery converter's current rise: with 1 mH and 200 V it needs about 0.15 to 0.2 ms to reach the 30 A peak, which acts as extra takeover delay. The DAB of step 3 reverses its current within one 20 µs switching period, so it should close most of that gap (not modelled yet).
+- Battery follows the load: the capacitor shrinks with the takeover time, 1 mF at 2 ms and 0.5 mF at 1 ms. At 0.5 ms, 0.25 mF just misses (357.5 V against 368.8 V in the energy model). The gap is the battery converter's current rise: with 1 mH and 200 V it needs about 0.15 to 0.2 ms to reach the 30 A peak, which acts as extra takeover delay. The DAB of step 3 reverses its current within one 20 µs switching period, so it should close most of that gap (step 5 below models it).
 - The price of following the load: the battery current pulses between 0 and 32 to 35 A at 100 Hz instead of staying near 15 A.
 - So a small DC link needs both a fast takeover and a battery converter that carries the 100 Hz power. Where that 100 Hz power should go, the capacitor or the battery, is the trade-off to study next.
 - The Average Modulator and Gate Driver subsystems are the File Exchange parts credited in step 1.
 
 ![Step 4 DC link with a 100 Hz pulsating load](step4/step4_sweep.png)
+
+## Step 5: the DAB on the DC link
+
+- Model: [`step5/step5_dab_dclink.slx`](step5/step5_dab_dclink.slx) (MATLAB R2023b), the step 3 DAB with its 400 V source moved behind the DC link of step 4:
+  - A grid breaker (an ideal switch, 10 mΩ when closed) connects the 400 V source to the DC link and opens at 2.5 ms.
+  - The DC link is a 0.25 mF capacitor starting at 400 V.
+  - The load is a controlled current source drawing p(t) / v from the DC link, with p(t) = 3000 + 3000·sin(2π·100·t + phase) W as in step 4. The phase, −100π·0.5·10⁻³ rad, centres the 0.5 ms gap on the load's 6 kW peak, the worst case. The measured voltage v passes a 10 µs filter (Transfer Fcn, which avoids an algebraic loop) and a 100 V floor (Saturation).
+  - The inductor is cut from 1.1 µH to 0.8 µH so that the DAB can carry the load's 6 kW peak: at 400 V its maximum is 5.45 kW with 1.1 µH and 7.5 kW with 0.8 µH.
+- Phase control: a MATLAB Function (`phase_control`) makes the battery bridge's gate. From the takeover on, it sets the phase shift each instant so that the DAB carries the load's instantaneous power, by inverting the step 3 equation with the measured DC-link voltage: K = V_bat · (v / n) / (2π² · f_sw · L), P = −on · p(t), φ = sign(P) · (π − sqrt(π² − 4|P| / K)) / 2. It outputs g = 0.5 + sin(2π · f_sw · t − φ), and the battery bridge's switches close while g > 0.5, their threshold, so the bridge's edges move smoothly with φ. Before the takeover on = 0, so φ = 0 and the DAB carries no power. There is no voltage loop: the DAB follows the load by feedforward only.
+- Takeover: the Takeover block (a Ramp starting at 3 ms) and a 0-to-1 Saturation make on. With slope 1e9 /s it steps at once (jump); with slope 2e4 /s, the model's setting, it rises over 0.05 ms, 2.5 switching periods (ramp).
+- Test: [`step5/step5_test.m`](step5/step5_test.m) runs both takeovers to 12.5 ms and logs the DC link and the inductor current. Results in [`step5/step5_summary.csv`](step5/step5_summary.csv), with in brackets the predictions of [`step5/step5_dab_dclink_predict.c`](step5/step5_dab_dclink_predict.c), an independent switching model of the same circuit in C (5 ns steps; build and run commands at its top), written before the Simulink runs:
+
+| Takeover | Lowest DC link, 2.5 to 5.5 ms | DC link at 12.5 ms | Peak inductor current in the 1 ms after the takeover | Largest DC offset of the inductor current | DC offset at 3.5 ms |
+|---|---|---|---|---|---|
+| jump | 367.8 V at 3.01 ms (367.8 V) | 367.2 V (367.8 V) | 373.4 A (374.4 A) | 185.1 A | 51.7 A |
+| ramp over 0.05 ms | 366.6 V at 5.49 ms (366.7 V) | 365.9 V (366.5 V) | 211.0 A (211.1 A) | 31.7 A | 5.7 A |
+
+- The DC offset is the inductor current's mean over each 20 µs switching period.
+- The DAB closes the gap that step 4 left. With 0.25 mF and a 0.5 ms takeover the DC link now stays at 367.8 V, against 357.5 V in step 4, where the 1 mH converter needed 0.15 to 0.2 ms to raise its current. The DAB delivers the commanded power within about one switching period, so the dip comes close to the 368.8 V of step 4's energy model, which assumes the battery takes the whole load at once.
+- The jump, made on a 400 V bridge edge, leaves a 185 A DC offset in the inductor current. It decays with L/R ≈ 0.39 ms and lifts the peak to 373 A, against about 190 A in steady state. Spreading the same change over 0.05 ms keeps the offset at 32 A and the peak at 211 A. The cost is energy: without a voltage loop the link settles about 1.2 V lower.
+- With feedforward only, the DC link keeps drifting down slowly after the takeover, about 0.6 V more than the C model by 12.5 ms. A voltage loop on top of the feedforward would hold it.
+- A lesson from the build: a Rate Limiter as the ramp made the simulation miss one battery-bridge switching edge during the ramp (it switched 2.85 µs late), which showed as a false 305 A offset. A Ramp block followed by a Saturation, both continuous, fixed it; every switching edge then falls within 0.01 µs of the C model.
+
+![Step 5 DAB on the DC link](step5/step5_test.png)

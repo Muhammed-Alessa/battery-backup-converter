@@ -1,0 +1,3 @@
+takeover,vdc_min_V,t_vdc_min_ms,pred_vdc_min_V,vdc_end_V,pred_vdc_end_V,iL_peak_A,pred_iL_peak_A,iL_offset_peak_A,iL_offset_at_3p5ms_A
+jump,367.8,3.01,367.8,367.2,367.8,373.4,374,185.1,51.65
+ramp,366.6,5.493,366.7,365.9,366.5,211,211,31.7,5.69
