@@ -40,3 +40,19 @@ Credit: the Average Modulator and Gate Driver subsystems come from the MATLAB Fi
 | 5 ms | 316.9 / 316.2 V | 360.0 / 360.6 V | 380.3 / 380.8 V |
 
 The model sits up to 2 V below the formula, because the battery current needs a moment to ramp up after the takeover. The one case above the formula (0.5 mF, 5 ms) comes from the idle battery drifting to a small discharge current while the voltage falls. The dip depends only on t_d / C: 0.5 mF with a 1 ms takeover gives about the same dip as 1 mF with 2 ms. **A takeover twice as fast lets the DC-link capacitor be half the size.**
+
+## Step 3: dual active bridge (DAB), open loop
+
+- Model: [`step3/step3_dab.slx`](step3/step3_dab.slx) (MATLAB R2023b, Simscape Foundation blocks), built from parts so that every value is explicit: two full bridges of four ideal switches each (closed resistance 1 mΩ), an ideal transformer with an 8:1 winding ratio (400 V side : 48 V side), and a 1.1 µH series inductor on the 48 V side. A 400 V source stands for the DC link and a 48 V source for the battery.
+- Modulation: single phase shift. Both bridges make 50 % square waves at 50 kHz, and the battery bridge is delayed by the phase shift φ.
+- Check: [`step3/step3_power_sweep.m`](step3/step3_power_sweep.m) runs the model for φ from −90° to 90° and compares the battery power (battery current averaged over the last 1 ms of a 3 ms run) with the single-phase-shift equation P = V_bat · (V_dc / n) · φ · (π − |φ|) / (2π² · f_sw · L). Results in [`step3/step3_power_sweep.csv`](step3/step3_power_sweep.csv):
+
+| φ | −90° | −60° | −30° | −15° | 0° | 15° | 30° | 60° | 90° |
+|---|---|---|---|---|---|---|---|---|---|
+| model (kW) | −5.39 | −4.82 | −3.02 | −1.65 | 0.00 | 1.67 | 3.05 | 4.86 | 5.52 |
+| equation (kW) | −5.45 | −4.85 | −3.03 | −1.67 | 0 | 1.67 | 3.03 | 4.85 | 5.45 |
+
+- The model stays within about 1.2 % of the equation. Positive φ charges the battery, negative φ discharges it, and the power peaks at about ±5.45 kW at ±90°. A takeover from charging to discharging is the phase shift changing sign.
+- At start-up the inductor current carries an offset that dies out over about 1 to 2 ms; it does not change the averages. A sudden phase jump leaves the same kind of offset, which is the next thing to study.
+
+![Step 3 DAB power vs phase shift](step3/step3_power_vs_phase.png)
