@@ -97,3 +97,29 @@ The model sits up to 2 V below the formula, because the battery current needs a 
 - So a one-step phase change cannot give both: the instants without an offset are exactly the instants where the step forces an extra battery-bridge edge against the current. Published transient methods reshape the pulses during the reversal to remove the DC bias and keep zero-voltage switching (for example Yin et al., IEEE Trans. Ind. Electron., 2021; Han et al., IEEE Trans. Ind. Appl., 2024). The takeover in this project will use such a method instead of a plain jump.
 
 ![Step 3 soft switching through the jump](step3/step3_zvs_test.png)
+
+## Step 4: DC link with a 100 Hz pulsating load
+
+- Model: [`step4/step4_pulsating.slx`](step4/step4_pulsating.slx) (MATLAB R2023b), made from the step 2 model by [`step4/step4_build.m`](step4/step4_build.m) (run it in a folder that also holds `step2_dclink.slx`). Three changes:
+  - The load draws p(t) = 3000 + 3000·sin(2π·100·t + phase) W, as a single-phase inverter at 3 kW draws from its DC link: 0 to 6 kW, 100 times a second.
+  - From the takeover on, a feedforward adds −p_ff(t) / 200 V to the battery current reference, where p_ff is either the load's average power (3 kW, so 15 A) or its instantaneous power.
+  - The voltage PI is slowed to a 10 Hz loop (gains scaled with C), so that it refills the DC link after the dip without chasing the 100 Hz ripple.
+- Before the cut, the 400 V source supplies the load's pulsating power and the DC link carries no ripple. This stands for an online (double-conversion) unit whose rectifier draws its power in phase with the inverter.
+- Test: [`step4/step4_sweep.m`](step4/step4_sweep.m) cuts the grid at 20 ms at the worst instant for each case (average: the load power at its mean and rising; instantaneous: the gap centred on the load's peak), lets the battery take over t_d = 0.5, 1 or 2 ms later, and sweeps C = 0.25, 0.5, 1 and 2 mF. It compares the lowest DC-link voltage with the energy model V_min = sqrt(V0² − 2E/C), where the energy taken from the capacitor is E = P·t_d + P/ω (average) or E = P·t_d + (P/ω)·sin(ω·t_d) (instantaneous), with ω = 2π·50 rad/s. Results in [`step4/step4_sweep.csv`](step4/step4_sweep.csv), lowest DC-link voltage, model / energy model:
+
+| Battery gives | t_d | C = 0.25 mF | C = 0.5 mF | C = 1 mF | C = 2 mF |
+|---|---|---|---|---|---|
+| average | 0.5 ms | 300.6 / 267.6 V | 351.2 / 340.3 V | 375.9 / 371.4 V | 388.0 / 385.9 V |
+| average | 1 ms | 286.1 / 244.1 V | 344.4 / 331.4 V | 372.7 / 367.3 V | 386.4 / 384.0 V |
+| average | 2 ms | 251.9 / 188.7 V | 328.6 / 312.7 V | 365.0 / 359.0 V | 382.6 / 380.1 V |
+| instantaneous | 0.5 ms | 357.5 / 368.8 V | 379.1 / 384.7 V | 389.6 / 392.4 V | 394.7 / 396.2 V |
+| instantaneous | 1 ms | 325.1 / 335.3 V | 363.8 / 369.0 V | 382.1 / 384.8 V | 391.1 / 392.5 V |
+| instantaneous | 2 ms | 256.3 / 259.0 V | 333.2 / 337.0 V | 367.6 / 369.8 V | 384.0 / 385.2 V |
+
+- Battery gives only the average: the DC link needs 1 mF to stay at or above 360 V for every takeover time tested. After the takeover the capacitor still carries the 100 Hz swing (about 26 V peak to peak at 1 mF, close to P / (ω·V·C) = 24 V), and that swing, not the takeover speed, sets its size. The model sits above the energy model because the voltage loop starts refilling the link.
+- Battery follows the load: the capacitor shrinks with the takeover time, 1 mF at 2 ms and 0.5 mF at 1 ms. At 0.5 ms, 0.25 mF just misses (357.5 V against 368.8 V in the energy model). The gap is the battery converter's current rise: with 1 mH and 200 V it needs about 0.15 to 0.2 ms to reach the 30 A peak, which acts as extra takeover delay. The DAB of step 3 reverses its current within one 20 µs switching period, so it should close most of that gap (not modelled yet).
+- The price of following the load: the battery current pulses between 0 and 32 to 35 A at 100 Hz instead of staying near 15 A.
+- So a small DC link needs both a fast takeover and a battery converter that carries the 100 Hz power. Where that 100 Hz power should go, the capacitor or the battery, is the trade-off to study next.
+- The Average Modulator and Gate Driver subsystems are the File Exchange parts credited in step 1.
+
+![Step 4 DC link with a 100 Hz pulsating load](step4/step4_sweep.png)
