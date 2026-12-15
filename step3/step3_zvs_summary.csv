@@ -1,0 +1,3 @@
+jump_ms,moments_before,hard_before,moments_after,hard_after,hard_400V_on,hard_400V_off,hard_battery_on,hard_battery_off,first_hard_ms,last_hard_ms,worst_wrong_way_current_A
+3.005,22,0,300,37,15,0,0,22,3.00833333333333,3.42833333333333,78.7872054431512
+3,20,0,302,1,0,0,1,0,3,3,80.9383180602899

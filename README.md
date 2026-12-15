@@ -70,6 +70,30 @@ The model sits up to 2 V below the formula, because the battery current needs a 
 - Both jumps reverse the power within one 20 µs switching period: the battery current goes from about +63.5 A (charging) to about −62 A (discharging) in the first full cycle after the jump.
 - The difference is the DC offset left in the inductor current. Jumping 90° after the 400 V bridge switches on lifts the whole current by about 145 A, so the peak reaches about 227 A against ±82 A in steady state. The offset falls from 137.9 A at 3.02 ms to 10.4 A at 4.42 ms, a time constant of 0.54 ms, equal to L/R with about 2 mΩ of switch resistance. Jumping exactly when the 400 V bridge switches on leaves about 1 A.
 - Why: the inductor current cannot jump, so after the phase change it starts from the old steady-state value instead of the new one, and the difference stays on as a DC offset. For +30° → −30° the old and new steady-state currents are equal (−81.8 A) only at the 400 V bridge's switching edges; from 30° to 150° after an edge they are about 145 A apart. So a jump at an arbitrary instant leaves the full offset about two times out of three. The start-up offset in the open-loop runs has the same cause: the current starts at 0 A where the steady state needs −81.8 A.
-- In real hardware an offset like this would push the current far above its rating and could saturate the inductor. A fast takeover therefore needs the phase change to be timed or shaped, not only made quickly. Next: soft switching (zero-voltage switching) through the jump.
+- In real hardware an offset like this would push the current far above its rating and could saturate the inductor. A fast takeover therefore needs the phase change to be timed or shaped, not only made quickly. Soft switching through the jump: part D below.
 
 ![Step 3 phase jump](step3/step3_jump_test.png)
+
+## Step 3, part D: soft switching through the jump
+
+- Test: [`step3/step3_zvs_test.m`](step3/step3_zvs_test.m) runs [`step3/step3_jump.slx`](step3/step3_jump.slx) with the jump at 3.005 ms and at 3.000 ms, logs the inductor current and the gate signals of both bridges, and checks every switching moment from 2.9 ms on. A switch turns on at zero voltage only if the inductor current flows the right way at that moment (current positive from the 400 V side to the battery side):
+
+| Bridge | Turning on is soft if | Turning off is soft if |
+|---|---|---|
+| 400 V bridge | i_L < 0 | i_L > 0 |
+| battery bridge | i_L > 0 | i_L < 0 |
+
+- The switches in the model are ideal, with no capacitance, so this checks only the direction of the current. Real switches also need a minimum current to charge and discharge their capacitances during the dead time.
+- Results in [`step3/step3_zvs_summary.csv`](step3/step3_zvs_summary.csv), with every switching moment in [`step3/step3_zvs_edges.csv`](step3/step3_zvs_edges.csv):
+
+| Jump at | Before the jump: moments / hard | After the jump: moments / hard | Hard moments | Hard from → to | Largest wrong-way current |
+|---|---|---|---|---|---|
+| 3.005 ms (90° after the 400 V edge) | 22 / 0 | 300 / 37 | battery bridge off 22, 400 V bridge on 15 | 3.008 → 3.428 ms | 78.8 A |
+| 3.000 ms (on the 400 V edge) | 20 / 0 | 302 / 1 | battery bridge on 1 | at 3.000 ms | 80.9 A |
+
+- Before either jump every switching moment is soft: at 30° and 48 V both bridges are inside the zero-voltage-switching limits of the single-phase-shift DAB (Kheraluwala et al., IEEE Trans. Ind. Appl., 1992).
+- Jumping 90° after the 400 V edge loses soft switching 37 times over 0.42 ms. The 145 A offset from part C lifts the current, so the battery bridge turns off against up to 79 A and the 400 V bridge turns on against up to 59 A flowing the wrong way, until the offset has decayed below the current margins of the new steady state (66.7 A and 81.8 A).
+- Jumping on the 400 V edge leaves no offset but switches hard once: at that instant the old gate (Pulse Generator1) is low and the new one (Pulse Generator2) is high, so the battery bridge turns on together with the 400 V bridge while the current is −80.9 A.
+- So a one-step phase change cannot give both: the instants without an offset are exactly the instants where the step forces an extra battery-bridge edge against the current. Published transient methods reshape the pulses during the reversal to remove the DC bias and keep zero-voltage switching (for example Yin et al., IEEE Trans. Ind. Electron., 2021; Han et al., IEEE Trans. Ind. Appl., 2024). The takeover in this project will use such a method instead of a plain jump.
+
+![Step 3 soft switching through the jump](step3/step3_zvs_test.png)
