@@ -61,35 +61,47 @@ writetable(S, fullfile(here, 'step5_summary.csv'));
 disp(S)
 
 % figure: DC link, inductor current at the takeover, DC offset of iL
+% (6.8 x 8 in, large text and one shared legend, so that it reads on a phone)
 close(findall(0, 'Type', 'figure', 'Name', 'step5_test'));
-f = figure('Name', 'step5_test', 'Color', 'w', 'Position', [100 60 900 900]);
-c = [0 0.447 0.741; 0.85 0.325 0.098];
+f = figure('Name', 'step5_test', 'Color', 'w', 'Visible', 'off', ...
+           'Units', 'inches', 'Position', [1 1 6.8 8]);
+c   = [0 0.447 0.741; 0.85 0.325 0.098];
+lbl = {'phase jump'; '0.05 ms ramp'};
+L = tiledlayout(f, 3, 1, 'TileSpacing', 'compact', 'Padding', 'compact');
+title(L, 'Battery takeover 0.5 ms after the grid is lost', 'FontSize', 17, 'FontWeight', 'bold');
+ax = gobjects(3,1);  h = gobjects(2,1);
 
-subplot(3,1,1); hold on; box on; grid on;
+ax(1) = nexttile(L); hold on; box on; grid on;
 for k = 1:2
-    plot(R{k}.tv*1e3, R{k}.v, 'Color', c(k,:), 'DisplayName', name{k});
+    h(k) = plot(R{k}.tv*1e3, R{k}.v, 'Color', c(k,:), 'LineWidth', 2);
 end
-xline(t_loss*1e3, '--k', 'grid lost', 'HandleVisibility', 'off');
-xline(t_on*1e3, ':k', 'takeover', 'HandleVisibility', 'off');
+xline(t_loss*1e3, '--k', 'grid lost', 'LabelOrientation', 'horizontal', ...
+      'LabelHorizontalAlignment', 'left', 'LabelVerticalAlignment', 'middle', 'FontSize', 14);
+xline(t_on*1e3, ':k', 'takeover', 'LabelOrientation', 'horizontal', ...
+      'LabelHorizontalAlignment', 'right', 'LabelVerticalAlignment', 'middle', 'FontSize', 14);
 xlim([0 t_end*1e3]);
-xlabel('time (ms)'); ylabel('DC link (V)');
-title('0.25 mF DC link, battery takes over 0.5 ms after the grid is lost');
-legend('Location', 'southwest');
+xlabel('time (ms)'); ylabel('voltage (V)');
+title('DC-link voltage, 0.25 mF');
 
-subplot(3,1,2); hold on; box on; grid on;
+ax(2) = nexttile(L); hold on; box on; grid on;
 for k = 1:2
-    plot(R{k}.ti*1e3, R{k}.i, 'Color', c(k,:));
+    plot(R{k}.ti*1e3, R{k}.i, 'Color', c(k,:), 'LineWidth', 1.2);
 end
 xlim([2.96 3.30]);
-xlabel('time (ms)'); ylabel('inductor current (A)');
+xlabel('time (ms)'); ylabel('current (A)');
 title('DAB inductor current at the takeover');
 
-subplot(3,1,3); hold on; box on; grid on;
+ax(3) = nexttile(L); hold on; box on; grid on;
 for k = 1:2
-    plot(R{k}.toff*1e3, R{k}.off, '.-', 'Color', c(k,:));
+    plot(R{k}.toff*1e3, R{k}.off, 'Color', c(k,:), 'LineWidth', 2);
 end
 xlim([2.9 5]);
-xlabel('time (ms)'); ylabel('mean of i_L per period (A)');
+xlabel('time (ms)'); ylabel('offset (A)');
 title('DC offset of the inductor current');
 
-exportgraphics(f, fullfile(here, 'step5_test.png'), 'Resolution', 150);
+set(ax, 'FontSize', 14);
+lg = legend(ax(1), h, lbl, 'Orientation', 'horizontal', 'FontSize', 15);
+lg.Layout.Tile = 'north';
+
+exportgraphics(f, fullfile(here, 'step5_test.png'), 'Resolution', 170);
+close(f);
