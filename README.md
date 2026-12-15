@@ -53,6 +53,23 @@ The model sits up to 2 V below the formula, because the battery current needs a 
 | equation (kW) | −5.45 | −4.85 | −3.03 | −1.67 | 0 | 1.67 | 3.03 | 4.85 | 5.45 |
 
 - The model stays within about 1.2 % of the equation. Positive φ charges the battery, negative φ discharges it, and the power peaks at about ±5.45 kW at ±90°. A takeover from charging to discharging is the phase shift changing sign.
-- At start-up the inductor current carries an offset that dies out over about 1 to 2 ms; it does not change the averages. A sudden phase jump leaves the same kind of offset, which is the next thing to study.
+- At start-up the inductor current carries an offset that dies out over about 1 to 2 ms; it does not change the averages. A sudden phase jump leaves the same kind of offset (part C below).
 
 ![Step 3 DAB power vs phase shift](step3/step3_power_vs_phase.png)
+
+## Step 3, part C: the charge-to-discharge phase jump
+
+- Model: [`step3/step3_jump.slx`](step3/step3_jump.slx) (MATLAB R2023b), the step 3 DAB with one change: a Switch hands the battery bridge's gate signal from Pulse Generator1 (φ = +30°, charging at 3.03 kW) to Pulse Generator2 (φ = −30°, a 330° delay, discharging) at the time set in the Step block. This is the takeover: the phase shift changes sign in one step.
+- Test: [`step3/step3_jump_test.m`](step3/step3_jump_test.m) runs the model twice, with the jump at 3.005 ms (90° after the 400 V bridge switches on) and at 3.000 ms (exactly when it switches on), and logs the inductor current. Results in [`step3/step3_jump_test.csv`](step3/step3_jump_test.csv):
+
+| Jump at | Peak / trough in the first two cycles after the jump | DC offset at 3.02 ms | DC offset at 4.42 ms | Battery current, cycle before → first full cycle after |
+|---|---|---|---|---|
+| 3.005 ms (90° after the 400 V edge) | 226.8 / 54.3 A | 137.9 A | 10.4 A | +63.5 → −61.9 A |
+| 3.000 ms (on the 400 V edge) | 83.8 / −81.0 A | 1.3 A | 0.1 A | +63.5 → −62.8 A |
+
+- Both jumps reverse the power within one 20 µs switching period: the battery current goes from about +63.5 A (charging) to about −62 A (discharging) in the first full cycle after the jump.
+- The difference is the DC offset left in the inductor current. Jumping 90° after the 400 V bridge switches on lifts the whole current by about 145 A, so the peak reaches about 227 A against ±82 A in steady state. The offset falls from 137.9 A at 3.02 ms to 10.4 A at 4.42 ms, a time constant of 0.54 ms, equal to L/R with about 2 mΩ of switch resistance. Jumping exactly when the 400 V bridge switches on leaves about 1 A.
+- Why: the inductor current cannot jump, so after the phase change it starts from the old steady-state value instead of the new one, and the difference stays on as a DC offset. For +30° → −30° the old and new steady-state currents are equal (−81.8 A) only at the 400 V bridge's switching edges; from 30° to 150° after an edge they are about 145 A apart. So a jump at an arbitrary instant leaves the full offset about two times out of three. The start-up offset in the open-loop runs has the same cause: the current starts at 0 A where the steady state needs −81.8 A.
+- In real hardware an offset like this would push the current far above its rating and could saturate the inductor. A fast takeover therefore needs the phase change to be timed or shaped, not only made quickly. Next: soft switching (zero-voltage switching) through the jump.
+
+![Step 3 phase jump](step3/step3_jump_test.png)
